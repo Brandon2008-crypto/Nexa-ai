@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexa AI</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#0f172a;
+color:white;
+}
+
+header{
+display:flex;
+justify-content:space-between;
+padding:15px;
+background:#020617;
+}
+
+#chat{
+height:70vh;
+overflow:auto;
+padding:10px;
+}
+
+.message{
+background:#020617;
+padding:10px;
+margin:5px;
+border-radius:10px;
+max-width:80%;
+}
+
+.user{
+background:#1E90FF;
+margin-left:auto;
+}
+
+.input{
+display:flex;
+gap:5px;
+padding:10px;
+background:#020617;
+}
+
+input{
+flex:1;
+padding:10px;
+border-radius:10px;
+border:none;
+}
+
+button{
+padding:10px;
+border:none;
+border-radius:10px;
+background:#1E90FF;
+color:white;
+}
+
+.quick{
+display:flex;
+gap:5px;
+padding:10px;
+flex-wrap:wrap;
+}
+
+.quick button{
+background:#111827;
+border:1px solid #1E90FF;
+}
+
+.dots::after{
+content:"...";
+animation:dots 1s steps(3,end) infinite;
+}
+
+@keyframes dots{
+0%{content:".";}
+33%{content:"..";}
+66%{content:"...";}
+}
+
+.light{
+background:#f5f5f5;
+color:black;
+}
+
+.light .message{
+background:#e0e0e0;
+color:black;
+}
+
+.light .user{
+background:#1E90FF;
+color:white;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<b>Nexa AI</b>
+<div>
+<button onclick="toggleTheme()">🌙</button>
+<button onclick="clearChat()">🗑️</button>
+</div>
+</header>
+
+<div class="quick">
+<button onclick="quick('P0401')">P0401</button>
+<button onclick="quick('P0171')">P0171</button>
+<button onclick="quick('Voyant moteur')">Voyant</button>
+<button onclick="quick('Diagnostic Toyota')">Toyota</button>
+</div>
+
+<div id="chat"></div>
+
+<div class="input">
+<input id="msg" placeholder="Parler à Nexa AI...">
+
+<input type="file" id="image" accept="image/*" hidden onchange="sendImage()">
+
+<button onclick="send()">➤</button>
+<button onclick="document.getElementById('image').click()">📷</button>
+<button onclick="startDictation()">🎤</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@2.1.5/dist/tesseract.min.js"></script>
+
+<script>
+
+function quick(text){
+document.getElementById("msg").value=text;
+send();
+}
+
+async function send(){
+
+let input=document.getElementById("msg");
+let chat=document.getElementById("chat");
+
+let userText=input.value;
+if(!userText) return;
+
+let user=document.createElement("div");
+user.className="message user";
+user.innerText=userText;
+chat.appendChild(user);
+
+let loader=document.createElement("div");
+loader.className="message";
+loader.innerHTML="Nexa AI réfléchit<span class='dots'></span>";
+chat.appendChild(loader);
+
+input.value="";
+chat.scrollTop=chat.scrollHeight;
+
+try{
+
+let response=await fetch("https://api.openai.com/v1/chat/completions",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer VOTRE_CLE_API"
+},
+body:JSON.stringify({
+model:"gpt-3.5-turbo",
+messages:[{role:"user",content:userText}]
+})
+});
+
+let data=await response.json();
+let answer=data.choices[0].message.content;
+
+chat.removeChild(loader);
+
+let bot=document.createElement("div");
+bot.className="message";
+bot.innerText=answer;
+chat.appendChild(bot);
+
+save(userText,answer);
+
+chat.scrollTop=chat.scrollHeight;
+
+}catch{
+
+chat.removeChild(loader);
+
+let bot=document.createElement("div");
+bot.className="message";
+bot.innerText="Erreur IA";
+chat.appendChild(bot);
+
+}
+
+}
+
+function save(user,bot){
+
+let history=JSON.parse(localStorage.getItem("nexa_chat"))||[];
+
+history.push({user:user,bot:bot});
+
+localStorage.setItem("nexa_chat",JSON.stringify(history));
+
+}
+
+window.onload=function(){
+
+let history=JSON.parse(localStorage.getItem("nexa_chat"))||[];
+let chat=document.getElementById("chat");
+
+history.forEach(m=>{
+
+let u=document.createElement("div");
+u.className="message user";
+u.innerText=m.user;
+chat.appendChild(u);
+
+let b=document.createElement("div");
+b.className="message";
+b.innerText=m.bot;
+chat.appendChild(b);
+
+});
+
+let theme=localStorage.getItem("nexa_theme");
+if(theme=="light"){
+document.body.classList.add("light");
+}
+
+}
+
+function clearChat(){
+localStorage.removeItem("nexa_chat");
+location.reload();
+}
+
+function toggleTheme(){
+let theme=localStorage.getItem("nexa_theme");
+
+if(theme=="light"){
+document.body.classList.remove("light");
+localStorage.setItem("nexa_theme","dark");
+}else{
+document.body.classList.add("light");
+localStorage.setItem("nexa_theme","light");
+}
+}
+
+function startDictation(){
+
+let recognition=new webkitSpeechRecognition();
+recognition.lang="fr-FR";
+
+recognition.onresult=function(e){
+document.getElementById("msg").value=e.results[0][0].transcript;
+send();
+}
+
+recognition.start();
+}
+
+function sendImage(){
+
+let file=document.getElementById("image").files[0];
+let chat=document.getElementById("chat");
+
+let img=document.createElement("img");
+img.src=URL.createObjectURL(file);
+img.style.maxWidth="200px";
+img.style.borderRadius="10px";
+
+let div=document.createElement("div");
+div.className="message user";
+div.appendChild(img);
+chat.appendChild(div);
+
+let loader=document.createElement("div");
+loader.className="message";
+loader.innerText="Lecture code...";
+chat.appendChild(loader);
+
+Tesseract.recognize(
+file,
+'eng'
+).then(({data:{text}})=>{
+
+chat.removeChild(loader);
+
+let code=text.match(/[PCBU][0-9]{4}/i);
+
+let response="Aucun code détecté";
+
+if(code){
+response="Code détecté : "+code[0];
+}
+
+let bot=document.createElement("div");
+bot.className="message";
+bot.innerText=response;
+chat.appendChild(bot);
+
+chat.scrollTop=chat.scrollHeight;
+
+});
+
+}
+
+</script>
+
+</body>
+</html>
